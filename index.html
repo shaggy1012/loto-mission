@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LOTO Mission: Shutdown Squad</title>
+<style>
+:root{--bg:#f5f7fa;--card:#fff;--tx:#1b2430;--mu:#5d6b7c;--ac:#f2a900;--ok:#1e9e5a;--bad:#d64545;--bd:#d9e0e8;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171d;--card:#1c242d;--tx:#e8edf3;--mu:#9aa8b8;--bd:#2c3744;color-scheme:dark}}
+*{box-sizing:border-box}html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-weight:600}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:18px;margin-bottom:14px}
+h1{font-size:1.6rem;margin:.2em 0}h2{font-size:1.2rem;margin:0 0 .4em}
+.mu{color:var(--mu)}.big{font-size:3rem;text-align:center}
+button{font:inherit;cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:11px 14px;text-align:left;width:100%;margin:5px 0;transition:transform .1s}
+button:active{transform:scale(.98)}
+button.pri{background:var(--ac);color:#1b2430;border:0;font-weight:700;text-align:center}
+button.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 18%,var(--card))}
+button.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 18%,var(--card))}
+button:disabled{cursor:default}
+.shake{animation:s .35s}@keyframes s{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.fb{margin-top:10px;padding:10px 12px;border-radius:10px;border-left:4px solid var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--card))}
+.bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin-bottom:12px}.bar i{display:block;height:100%;background:var(--ac);width:100%;transition:width .2s linear}
+.row{display:flex;gap:8px}.row button{text-align:center}
+.badge{display:inline-block;margin:4px;padding:6px 12px;border-radius:20px;border:1px solid var(--bd);background:var(--card)}
+.badge.on{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 25%,var(--card))}
+ol.done{padding-left:22px;margin:0 0 10px}
+</style>
+</head>
+<body>
+<main>
+<div class="hud"><span id="lv">Briefing</span><span id="lives"></span><span id="sc">Score 0</span></div>
+<div id="g"></div>
+</main>
+<script>
+var S=[
+"Prepare: identify the machine and every energy source",
+"Notify all affected employees",
+"Shut down the machine using normal controls",
+"Isolate every energy source (switch off, close valves)",
+"Apply your personal lock and tag to each isolation point",
+"Release or restrain stored energy (capacitors, springs, pressure)",
+"Verify isolation with a try-start test, then begin work"];
+var Q=[
+{q:"Mei Ling’s lock is on the isolator, but she needs to leave for lunch. Her colleague offers to remove the lock so the line can restart. What do you do?",o:["Let the colleague remove it to save time","Only Mei Ling removes her own lock; use shift handover procedures if work continues","Cut the lock with bolt cutters if she is gone for over an hour"],a:1,w:"Each worker controls their own lock. Removal by others is only allowed under a strict, authorised procedure."},
+{q:"The conveyor is switched off at the panel. A supervisor says, “It’s stopped, just start work.” What is missing?",o:["Nothing, an off switch is enough","A warning sign on the panel only","Isolation, lock and tag, stored-energy release and a try-start test"],a:2,w:"A stopped machine is not a safe machine. Anyone could restart it, and stored energy may remain."},
+{q:"Three technicians will service one press. How many locks should be on the isolation point?",o:["One lock from the supervisor","One lock from each technician, using a hasp","One lock from the first technician only"],a:1,w:"Group lockout uses a multi-lock hasp so every worker is protected by their own lock."},
+{q:"After isolating a hydraulic press, the gauge still shows pressure. What next?",o:["Ignore it, the power is off","Bleed or block the stored energy safely, then verify zero energy","Start work but stay clear of the ram"],a:1,w:"Stored energy can injure even when power is off. Release or restrain it, then verify."}];
+var R=[
+{t:"A tag alone is enough when no lock is available.",s:0,w:"Tags warn but do not physically prevent energising."},
+{t:"Only trained, authorised employees apply locks.",s:1,w:"Correct, authorised workers apply the lock."},
+{t:"Locks may be shared between workers to save cost.",s:0,w:"Locks are personal, one person, one lock."},
+{t:"You verify isolation with a try-start test.",s:1,w:"Always prove the machine cannot start."},
+{t:"Affected employees must be told before lockout starts.",s:1,w:"Notification prevents accidental restarts."},
+{t:"It is fine to bypass the lock for a quick 2-minute fix.",s:0,w:"Most injuries happen during quick fixes."},
+{t:"Stored energy can remain after the power is off.",s:1,w:"Springs, capacitors and pressure must be released."},
+{t:"Another team’s lock can be removed if the job is finished.",s:0,w:"Only the owner or an authorised process may remove it."}];
+var st,g=document.getElementById("g"),timer;
+function hud(l){document.getElementById("lv").textContent=l;document.getElementById("lives").textContent="⛑️".repeat(Math.max(st.lives,0))+"·".repeat(5-Math.max(st.lives,0));document.getElementById("sc").textContent="Score "+st.score}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+function start(){st={lives:5,score:0,b:{}};hud("Briefing");
+g.innerHTML='<div class="card"><div class="big">🔒🏭</div><h1>LOTO Mission: Shutdown Squad</h1><p>Welcome, Safety Officer! The MADANI Manufacturing plant needs your help. Complete 3 levels to earn your Safety Badge. Wrong decisions cost you a helmet. Lose all five and an incident is declared.</p><p class="mu">Topic: Lockout/Tagout (energy isolation) for machine maintenance.</p><button class="pri" id="go">Start Mission</button></div>';
+document.getElementById("go").onclick=l1}
+function lose(){st.lives--;g.classList.remove("shake");void g.offsetWidth;g.classList.add("shake");if(st.lives<=0){over()}}
+function over(){clearInterval(timer);hud("Incident!");g.innerHTML='<div class="card"><div class="big">🚨</div><h2>Incident declared</h2><p>Skipped steps and unsafe shortcuts lead to real injuries. Review the lessons and try again.</p><p><b>Score: '+st.score+'</b></p><button class="pri" id="rt">Retry Mission</button></div>';document.getElementById("rt").onclick=start}
+function l1(){var next=0,done=[];hud("Level 1: Correct Sequence");
+var order=shuffle(S.map(function(_,i){return i}));
+function draw(msg){g.innerHTML='<div class="card"><h2>Put the LOTO steps in the correct order</h2><p class="mu">Tap the next step. Mistakes cost a helmet.</p><ol class="done">'+done.map(function(i){return"<li>"+S[i]+"</li>"}).join("")+'</ol>'+(msg?'<div class="fb">'+msg+'</div>':"")+'</div><div id="cards"></div>';
+var c=document.getElementById("cards");order.forEach(function(i){if(done.indexOf(i)>-1)return;var b=document.createElement("button");b.textContent=S[i];b.onclick=function(){if(i===next){st.score+=100;done.push(i);next++;hud("Level 1: Correct Sequence");if(next===S.length){st.b.seq=1;return fin()}draw("✅ Correct! +100")}else{lose();hud("Level 1: Correct Sequence");if(st.lives>0){b.className="no";draw("❌ Not yet. Think: what must happen before this step?")}}};c.appendChild(b)})}
+function fin(){g.innerHTML='<div class="card"><div class="big">🔧</div><h2>Level 1 complete!</h2><p>Remember: prepare, notify, shut down, isolate, lock and tag, release stored energy, verify.</p><button class="pri" id="n">Level 2</button></div>';document.getElementById("n").onclick=l2}
+draw()}
+function l2(){var i=0;function show(){hud("Level 2: Scenarios "+(i+1)+"/"+Q.length);var q=Q[i];
+g.innerHTML='<div class="card"><h2>Scenario '+(i+1)+'</h2><p>'+q.q+'</p><div id="o"></div><div id="f"></div></div>';
+var o=document.getElementById("o"),locked=false;
+q.o.forEach(function(t,k){var b=document.createElement("button");b.textContent=t;b.onclick=function(){if(locked)return;locked=true;var right=k===q.a;
+if(right){st.score+=150;b.className="ok"}else{b.className="no";o.children[q.a].className="ok";lose()}
+hud("Level 2: Scenarios "+(i+1)+"/"+Q.length);
+if(st.lives<=0)return;
+document.getElementById("f").innerHTML='<div class="fb">'+(right?"✅ +150. ":"❌ Unsafe choice. ")+q.w+'</div><button class="pri" id="nx">'+(i<Q.length-1?"Next":"Level 3")+'</button>';
+document.getElementById("nx").onclick=function(){i++;if(i<Q.length)show();else{st.b.dec=1;l3()}}};o.appendChild(b)})}
+show()}
+function l3(){var i=0,t=40,streak=0,items=shuffle(R);hud("Level 3: Rapid Check");
+g.innerHTML='<div class="card"><div class="big">⏱️</div><h2>Rapid Check</h2><p>Safe or unsafe? You have 40 seconds for 8 statements. Streaks earn bonus points.</p><button class="pri" id="s">Go!</button></div>';
+document.getElementById("s").onclick=function(){timer=setInterval(function(){t-=0.2;var b=document.getElementById("tb");if(b)b.style.width=Math.max(t/40*100,0)+"%";if(t<=0){clearInterval(timer);end()}},200);show()};
+function show(){var r=items[i];
+g.innerHTML='<div class="bar"><i id="tb" style="width:'+Math.max(t/40*100,0)+'%"></i></div><div class="card"><h2>'+(i+1)+'/'+items.length+'</h2><p>'+r.t+'</p><div class="row"><button id="y">✅ Safe</button><button id="n">⛔ Unsafe</button></div><div id="f"></div></div>';
+function ans(v){var right=(v===r.s);document.getElementById("y").disabled=document.getElementById("n").disabled=true;
+if(right){streak++;st.score+=50+(streak>=3?25:0)}else{streak=0;lose()}
+hud("Level 3: Rapid Check");if(st.lives<=0){clearInterval(timer);return}
+document.getElementById("f").innerHTML='<div class="fb">'+(right?"✅ ":"❌ ")+r.w+(streak>=3?" 🔥 Streak bonus!":"")+'</div>';
+setTimeout(function(){i++;if(i<items.length)show();else{clearInterval(timer);st.b.rap=(st.lives>=3)?1:0;if(t>10)st.score+=Math.round(t)*3;end()}},900)}
+document.getElementById("y").onclick=function(){ans(1)};document.getElementById("n").onclick=function(){ans(0)}}
+function end(){hud("Mission complete");var b=[["🔒","Lock Master",st.b.seq],["🧠","Smart Decider",st.b.dec],["⚡","Rapid Responder",st.b.rap],["⛑️","Zero Harm Hero",st.lives===5]];
+var rank=st.score>=1300?"Gold Safety Champion 🥇":st.score>=900?"Silver Safety Officer 🥈":"Bronze Trainee 🥉";
+g.innerHTML='<div class="card"><div class="big">🏆</div><h2>'+rank+'</h2><p><b>Final score: '+st.score+'</b> &middot; Helmets left: '+st.lives+'/5</p><div>'+b.map(function(x){return'<span class="badge '+(x[2]?"on":"")+'">'+x[0]+" "+x[1]+"</span>"}).join("")+'</div><p class="mu">Takeaway: Lock it. Tag it. Try it. Everyone goes home safe.</p><button class="pri" id="rp">Play Again</button></div>';document.getElementById("rp").onclick=start}
+start();
+</script>
+</body>
+</html>
