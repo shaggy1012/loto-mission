@@ -91,7 +91,7 @@ if(right){streak++;st.score+=50+(streak>=3?25:0)}else{streak=0;lose()}
 hud("Level 3: Rapid Check");if(st.lives<=0){clearInterval(timer);return}
 document.getElementById("f").innerHTML='<div class="fb">'+(right?"✅ ":"❌ ")+r.w+(streak>=3?" 🔥 Streak bonus!":"")+'</div>';
 setTimeout(function(){i++;if(i<items.length)show();else{clearInterval(timer);st.b.rap=(st.lives>=3)?1:0;if(t>10)st.score+=Math.round(t)*3;end()}},900)}
-document.getElementById("y").onclick=function(){ans(1)};document.getElementById("n").onclick=function(){ans(0)}}
+document.getElementById("y").onclick=function(){ans(1)};document.getElementById("n").onclick=function(){ans(0)}}}
 function end(){hud("Mission complete");var b=[["🔒","Lock Master",st.b.seq],["🧠","Smart Decider",st.b.dec],["⚡","Rapid Responder",st.b.rap],["⛑️","Zero Harm Hero",st.lives===5]];
 var rank=st.score>=1300?"Gold Safety Champion 🥇":st.score>=900?"Silver Safety Officer 🥈":"Bronze Trainee 🥉";
 g.innerHTML='<div class="card"><div class="big">🏆</div><h2>'+rank+'</h2><p><b>Final score: '+st.score+'</b> &middot; Helmets left: '+st.lives+'/5</p><div>'+b.map(function(x){return'<span class="badge '+(x[2]?"on":"")+'">'+x[0]+" "+x[1]+"</span>"}).join("")+'</div><p class="mu">Takeaway: Lock it. Tag it. Try it. Everyone goes home safe.</p><button class="pri" id="rp">Play Again</button></div>';document.getElementById("rp").onclick=start}
